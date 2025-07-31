@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Page</title>
+    <style>
+        body {
+            background-color: #111827;
+            color: white;
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            text-align: center;
+            padding: 2rem;
+            border-radius: 8px;
+            background-color: #1F2937;
+        }
+        h1 {
+            color: #F97316;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Shot Doctor AI Test Page</h1>
+        <p>If you can see this content, HTML and CSS are working correctly.</p>
+        <p>Time: <span id="current-time"></span></p>
+    </div>
+
+    <script>
+        // Update the time every second
+        setInterval(() => {
+            document.getElementById('current-time').textContent = new Date().toLocaleTimeString();
+        }, 1000);
+    </script>
+</body>
+</html>

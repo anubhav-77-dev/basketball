@@ -23,9 +23,34 @@
 }
 </script>
 <link rel="stylesheet" href="/index.css">
+<script>
+  console.log('HTML loaded successfully');
+  window.addEventListener('DOMContentLoaded', () => {
+    console.log('DOM fully loaded');
+    console.log('Root element:', document.getElementById('root'));
+  });
+  window.addEventListener('error', (event) => {
+    console.error('Global error caught:', event.error);
+  });
+</script>
 </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
+    <div id="fallback" style="display: none; text-align: center; padding: 2rem; margin-top: 2rem;">
+      <h2 style="color: #F97316; margin-bottom: 1rem;">Shot Doctor AI</h2>
+      <p>If you're seeing this message, the React application failed to load properly.</p>
+      <p>Check the browser console for errors.</p>
+    </div>
+    <script>
+      // Show fallback content if React doesn't render within 3 seconds
+      setTimeout(() => {
+        const rootContent = document.getElementById('root');
+        if (!rootContent.children.length) {
+          console.log('No content rendered in root after 3 seconds');
+          document.getElementById('fallback').style.display = 'block';
+        }
+      }, 3000);
+    </script>
   </body>
 </html>

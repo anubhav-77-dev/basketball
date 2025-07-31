@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef, useEffect, useState, RefObject } from "react";
 import { Pose, POSE_CONNECTIONS } from "@mediapipe/pose";
 import { drawConnectors, drawLandmarks } from "@mediapipe/drawing_utils";
 import { getAngle } from "../utils/poseMath";
@@ -9,8 +9,25 @@ const CANVAS_HEIGHT = 360;
 const YOLO_FPS = 60; // Match your YOLO inference FPS
 const TOTAL_FRAMES = 2014; // frame_0000.json to frame_2013.json
 
-const PoseYoloOverlay: React.FC = () => {
-  const videoRef = useRef<HTMLVideoElement>(null);
+interface PoseYoloOverlayProps {
+  videoRef?: RefObject<HTMLVideoElement | null>;
+  onPosesUpdate?: (poses: any[]) => void;
+  onBallPositionsUpdate?: (positions: any[]) => void;
+  onFpsDetected?: (fps: number) => void;
+  onTimeUpdate?: () => void;
+}
+
+const PoseYoloOverlay: React.FC<PoseYoloOverlayProps> = ({
+  videoRef: externalVideoRef,
+  onPosesUpdate,
+  onBallPositionsUpdate,
+  onFpsDetected,
+  onTimeUpdate
+}) => {
+  // Use provided video ref or create internal one
+  const internalVideoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = externalVideoRef || internalVideoRef;
+  
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [poseModel, setPoseModel] = useState<Pose | null>(null);
@@ -19,6 +36,10 @@ const PoseYoloOverlay: React.FC = () => {
   const prevBallCenter = useRef<{x: number, y: number} | null>(null);
   const prevTime = useRef<number | null>(null);
   const frameVitals = useRef<any[]>([]);
+  
+  // Store collected data for parent component
+  const collectedPoses = useRef<any[]>([]);
+  const collectedBallPositions = useRef<any[]>([]);
 
   // Preload all YOLO JSON files into memory
   useEffect(() => {
@@ -210,6 +231,47 @@ const PoseYoloOverlay: React.FC = () => {
     drawOverlay();
     return () => cancelAnimationFrame(animationId);
   }, [ready, yoloData]);
+
+  // Update parent component with collected poses and ball positions
+  useEffect(() => {
+    if (onPosesUpdate && lastPoseResults.current) {
+      // Only update when there's a meaningful change
+      if (collectedPoses.current.length === 0 || 
+          collectedPoses.current[collectedPoses.current.length - 1] !== lastPoseResults.current) {
+        collectedPoses.current.push(lastPoseResults.current);
+        onPosesUpdate(collectedPoses.current);
+      }
+    }
+  }, [onPosesUpdate, lastPoseResults.current]);
+  
+  // Update parent with ball positions
+  useEffect(() => {
+    if (onBallPositionsUpdate && Object.keys(yoloData).length > 0) {
+      const allBallPositions = Object.values(yoloData);
+      collectedBallPositions.current = allBallPositions;
+      onBallPositionsUpdate(allBallPositions);
+    }
+  }, [onBallPositionsUpdate, yoloData]);
+  
+  // Report detected FPS to parent
+  useEffect(() => {
+    if (onFpsDetected) {
+      onFpsDetected(YOLO_FPS);
+    }
+  }, [onFpsDetected]);
+  
+  // Handle time updates
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !onTimeUpdate) return;
+    
+    const handleTimeUpdate = () => {
+      onTimeUpdate();
+    };
+    
+    video.addEventListener('timeupdate', handleTimeUpdate);
+    return () => video.removeEventListener('timeupdate', handleTimeUpdate);
+  }, [videoRef, onTimeUpdate]);
 
   // Save vitals to file when video ends
   useEffect(() => {

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef, useEffect, useState, RefObject } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls, Sphere } from "@react-three/drei";
 import * as THREE from "three";
@@ -11,6 +11,14 @@ const CANVAS_WIDTH = 640;
 const CANVAS_HEIGHT = 360;
 const YOLO_FPS = 60; // Match your YOLO inference FPS
 const TOTAL_FRAMES = 2014; // frame_0000.json to frame_2013.json
+
+interface Pose3DOverlayProps {
+  videoRef?: RefObject<HTMLVideoElement | null>;
+  onPosesUpdate?: (poses: any[]) => void;
+  onBallPositionsUpdate?: (positions: any[]) => void;
+  onFpsDetected?: (fps: number) => void;
+  onTimeUpdate?: () => void;
+}
 
 // Define the connection pairs for the 3D skeleton
 const POSE_CONNECTIONS_3D = [
@@ -157,8 +165,17 @@ const Scene: React.FC<SceneProps> = ({ poseResults, ballPosition, ballTrajectory
   );
 };
 
-const Pose3DOverlay: React.FC = () => {
-  const videoRef = useRef<HTMLVideoElement>(null);
+const Pose3DOverlay: React.FC<Pose3DOverlayProps> = ({
+  videoRef: externalVideoRef,
+  onPosesUpdate,
+  onBallPositionsUpdate,
+  onFpsDetected,
+  onTimeUpdate
+}) => {
+  // Use provided video ref or create internal one
+  const internalVideoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = externalVideoRef || internalVideoRef;
+  
   const [ready, setReady] = useState(false);
   const [poseModel, setPoseModel] = useState<Pose | null>(null);
   const lastPoseResults = useRef<PoseData | null>(null);
@@ -166,6 +183,10 @@ const Pose3DOverlay: React.FC = () => {
   const [ballPosition, setBallPosition] = useState<[number, number, number] | null>(null);
   const [ballTrajectory, setBallTrajectory] = useState<Array<{ time: number; position: [number, number, number] }>>([]);
   const maxTrajectoryPoints = 100; // Limit the number of points to avoid performance issues
+  
+  // Store collected data for parent component
+  const collectedPoses = useRef<any[]>([]);
+  const collectedBallPositions = useRef<any[]>([]);
 
   // Preload all YOLO JSON files into memory
   useEffect(() => {
@@ -279,6 +300,43 @@ const Pose3DOverlay: React.FC = () => {
     updateBallPosition();
     return () => cancelAnimationFrame(animationId);
   }, [ready, yoloData]);
+
+  // Update parent component with pose data
+  useEffect(() => {
+    if (onPosesUpdate && lastPoseResults.current) {
+      collectedPoses.current.push(lastPoseResults.current);
+      onPosesUpdate(collectedPoses.current);
+    }
+  }, [onPosesUpdate, lastPoseResults.current]);
+  
+  // Update parent with ball positions
+  useEffect(() => {
+    if (onBallPositionsUpdate && Object.keys(yoloData).length > 0) {
+      const allBallPositions = Object.values(yoloData);
+      collectedBallPositions.current = allBallPositions;
+      onBallPositionsUpdate(allBallPositions);
+    }
+  }, [onBallPositionsUpdate, yoloData]);
+  
+  // Report detected FPS to parent
+  useEffect(() => {
+    if (onFpsDetected) {
+      onFpsDetected(YOLO_FPS);
+    }
+  }, [onFpsDetected]);
+  
+  // Handle time updates
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !onTimeUpdate) return;
+    
+    const handleTimeUpdate = () => {
+      onTimeUpdate();
+    };
+    
+    video.addEventListener('timeupdate', handleTimeUpdate);
+    return () => video.removeEventListener('timeupdate', handleTimeUpdate);
+  }, [videoRef, onTimeUpdate]);
 
   return (
     <div className="relative w-full max-w-2xl mx-auto">
