@@ -1,6 +1,6 @@
   # Shot Doctor AI
 
-## Overv## How It Works
+## Overview of How It Works
 1. **Pose Detection:**
    - Uses MediaPipe Pose to estimate body keypoints on each video frame.
    - Draws pose skeleton and landmarks on a canvas overlay.
