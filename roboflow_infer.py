@@ -3,7 +3,7 @@ from inference_sdk import InferenceHTTPClient
 # create an inference client
 CLIENT = InferenceHTTPClient(
     api_url="https://detect.roboflow.com",
-    api_key="vfmIKPYkwWrkEqO56fHP"
+    api_key="?"
 )
 
 # run inference on a local image
